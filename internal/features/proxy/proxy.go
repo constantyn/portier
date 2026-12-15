@@ -129,6 +129,13 @@ func (p *Proxy) newReverseProxy(d *device) *httputil.ReverseProxy {
 		},
 		FlushInterval: -1,
 		ErrorHandler: func(w http.ResponseWriter, r *http.Request, err error) {
+			var tooBig *http.MaxBytesError
+			if errors.As(err, &tooBig) {
+				// The client's fault, not the device's: don't mark it unhealthy.
+				setReason(r, "body too large")
+				http.Error(w, http.StatusText(http.StatusRequestEntityTooLarge), http.StatusRequestEntityTooLarge)
+				return
+			}
 			if errors.Is(err, errPinMismatch) {
 				d.setHealth(false, "certificate pin mismatch")
 				http.Error(w, "bad gateway", http.StatusBadGateway)
@@ -235,6 +242,7 @@ func splitDevicePath(r *http.Request) (dev, rest string, ok bool) {
 	raw := r.URL.EscapedPath()
 	low := strings.ToLower(raw)
 	if strings.Contains(low, "%2f") || strings.Contains(low, "%5c") || strings.Contains(low, "%00") ||
+		strings.Contains(low, "%25") || // no double encoding: a literal % never occurs in a device path
 		strings.Contains(raw, "\\") || strings.ContainsRune(raw, 0) {
 		return "", "", false
 	}
