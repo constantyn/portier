@@ -1,2 +1,65 @@
-# portier
-Home gateway
+# Portier
+
+Portier is a small home gateway that lets cloud apps control devices in your home without exposing your home network to the internet.
+
+It runs on a machine at home (reference: Raspberry Pi 5, 1 GB) and sits between client apps (e.g. on Fly.io) and local devices such as a Philips Hue bridge and an IKEA DIRIGERA hub. Client apps never get a route into your network and never see device credentials. They can only do what you have explicitly allowed, per app and per device.
+
+## What Portier does
+
+- **Proxy with an allowlist.** Accepts requests from registered client apps over Tailscale, checks who is calling and whether the request is allowed (default deny), injects the device credential and forwards to the device.
+- **Pins device certificates.** Talks to each hub over TLS using the certificate captured during pairing.
+- **Filters events.** Passes on Hue (SSE) and IKEA (WebSocket) events only for approved devices; sensor events never leave the house.
+- **Web UI for the owner.** Pair hubs, approve devices, register client apps, review the audit log and alerts. Reachable only from your own devices on your tailnet.
+- **Watches itself.** Health checks, certificate-mismatch and API-drift alerts, push notifications.
+
+```
+client app ──Tailscale :8443──▶ Portier ──TLS, pinned──▶ Hue bridge
+                                   │                  ──▶ IKEA DIRIGERA hub
+you (browser) ──Tailscale :443─────┘ web UI
+```
+
+## Status
+
+Design phase. The build plan (milestones M0–M10) is in the design document.
+
+## Documentation
+
+- [Design](docs/design.md) — architecture, security model, configuration, UI, operations, milestones and decision log.
+- [Client apps](docs/client-apps.md) — how to build and register an app that uses Portier (Tailscale setup, Fly config, API, events, UI link).
+
+## Repository layout (planned)
+
+```
+portier/
+├── cmd/portier/        # main binary
+├── internal/           # identity, clients, policy, proxy, devices, events, pairing, catalog, drift, audit, ui
+├── deploy/pi/          # systemd unit, OS setup, nftables rules
+├── docs/
+│   ├── design.md
+│   └── client-apps.md
+└── README.md
+```
+
+Client apps live in their own repositories.
+
+## Requirements (planned)
+
+- Raspberry Pi 5 (1 GB) or any 64-bit Linux machine, wired Ethernet
+- Tailscale ≥ 1.106, with MagicDNS and HTTPS certificates enabled on the tailnet
+- Go to build (cross-compile for `linux/arm64`); the Pi only needs the binary
+
+On the machine:
+
+| Path | Contents |
+|---|---|
+| `/usr/local/bin/portier` | Binary |
+| `/var/lib/portier/config.yaml` | Devices, rules, approvals, clients (no secrets; keep in Git) |
+| `/var/lib/portier/secrets/` | Device credentials (`0600`, not backed up; re-pair to recover) |
+| `/var/lib/portier/audit.db` | Audit log (SQLite) |
+
+## Security notes
+
+- Keep the machine's Tailscale hostname generic (e.g. `gw-7f3k`). `ts.net` certificates are published in public Certificate Transparency logs.
+- Only connect low-risk loads (lamps) to smart plugs that client apps may control.
+- Protect the login of your Tailscale account with a passkey or strong 2FA; it is the master key of the setup.
+- If the machine is lost or compromised, revoke the hub credentials (Hue app, IKEA Home smart app) and re-pair.
