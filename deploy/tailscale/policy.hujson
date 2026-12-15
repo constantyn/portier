@@ -1,0 +1,25 @@
+// Tailscale policy for Portier (design section 4.3). Paste into the admin console
+// (Access controls) after replacing OWNER with your login, e.g. you@example.com.
+// Default deny: only the grants below exist. The "tests" block is checked by the
+// admin console on every save and refuses a policy that breaks them.
+{
+  "tagOwners": {
+    "tag:gateway": ["autogroup:admin"],
+    "tag:fly":     ["autogroup:admin"],
+  },
+  "grants": [
+    // Fly app -> gateway proxy port only
+    { "src": ["tag:fly"], "dst": ["tag:gateway"], "ip": ["tcp:8443"] },
+    // You -> gateway UI only
+    { "src": ["OWNER"], "dst": ["tag:gateway"], "ip": ["tcp:443"] },
+    // Your own devices can talk to each other as usual (optional)
+    { "src": ["OWNER"], "dst": ["OWNER"], "ip": ["*"] },
+  ],
+  "ssh": [
+    { "action": "check", "src": ["OWNER"], "dst": ["tag:gateway"], "users": ["admin"] },
+  ],
+  "tests": [
+    { "src": "tag:fly", "accept": ["tag:gateway:8443"], "deny": ["tag:gateway:443", "tag:gateway:22"] },
+    { "src": "OWNER",   "accept": ["tag:gateway:443"],  "deny": ["tag:gateway:8443"] },
+  ],
+}

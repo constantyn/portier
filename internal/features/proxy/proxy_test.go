@@ -87,7 +87,7 @@ func newTestProxy(t *testing.T, pin string, hub http.Handler, opts ...func(*conf
 	for _, o := range opts {
 		o(dev)
 	}
-	cfg := &config.Config{SecretsDir: dir, Devices: map[string]*config.Device{"hub": dev}}
+	cfg := &config.Config{SecretsDir: dir, AllowedTags: []string{"tag:fly"}, Devices: map[string]*config.Device{"hub": dev}}
 	p, err := New(cfg, identity.Dev{}, al, policy.Authorizer{})
 	if err != nil {
 		t.Fatal(err)
@@ -130,6 +130,7 @@ func TestProxyEndToEnd(t *testing.T) {
 		{"allowed", "GET", lightPath, "tag:fly", 200},
 		{"no caller", "GET", lightPath, "", 403},
 		{"user is not an app", "GET", lightPath, "user:me", 403},
+		{"other tag not allowed", "GET", lightPath, "tag:other", 403},
 		{"method not allowed", "DELETE", lightPath, "tag:fly", 403},
 		{"path not allowed", "GET", "/d/hub/clip/v2/resource/room", "tag:fly", 403},
 		{"unknown device", "GET", "/d/nope/x", "tag:fly", 404},

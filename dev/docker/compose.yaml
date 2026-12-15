@@ -1,0 +1,35 @@
+# Simulates the Fly side of the chain on this PC: a Tailscale node tagged tag:fly plus a
+# container that shares its network. The gateway and fake hub run natively on Windows.
+# Start with `./dev.ps1 -Docker`, which exports TS_AUTHKEY from dev/secrets/ts-authkey.
+name: portier-dev
+services:
+  tailscale:
+    image: tailscale/tailscale:stable
+    hostname: fly-sim
+    environment:
+      TS_AUTHKEY: ${TS_AUTHKEY:?run ./dev.ps1 -Docker (needs dev/secrets/ts-authkey)}
+      TS_HOSTNAME: fly-sim
+      TS_EXTRA_ARGS: --advertise-tags=tag:fly
+      TS_STATE_DIR: /var/lib/tailscale
+      TS_USERSPACE: "false"
+    volumes:
+      - ts-state:/var/lib/tailscale
+    devices:
+      - /dev/net/tun:/dev/net/tun
+    cap_add:
+      - net_admin
+    restart: unless-stopped
+
+  # Stand-in for the Fly app; shares the tailnet connection above. Use it with
+  #   docker compose -f dev/docker/compose.yaml exec fly-sim curl ...
+  # The Node client from clients/node will run here later.
+  fly-sim:
+    image: curlimages/curl:latest
+    network_mode: service:tailscale
+    depends_on: [tailscale]
+    environment:
+      GATEWAY_URL: ${GATEWAY_URL:-}
+    entrypoint: ["sleep", "infinity"]
+
+volumes:
+  ts-state:

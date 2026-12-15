@@ -1,5 +1,7 @@
-# Dev configuration. dev_mode means caller identity is a trusted header: localhost only.
-dev_mode: true
+# Dev configuration. identity: dev means caller identity is a trusted header; Load
+# refuses it unless both listeners are on loopback.
+identity: dev
+allowed_tags: [tag:fly]
 proxy_listen: 127.0.0.1:8443
 ui_listen: 127.0.0.1:8444
 audit_db: dev/audit.db

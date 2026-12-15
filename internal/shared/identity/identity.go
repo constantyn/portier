@@ -11,11 +11,25 @@ import (
 
 // Caller is an authenticated peer.
 type Caller struct {
-	Kind string // "tag" (e.g. a Fly app) or "user" (the owner)
-	Name string // "fly", "me"
+	Kind string   // "tag" (e.g. a Fly app) or "user" (the owner)
+	Name string   // "fly" (first tag without "tag:"), or the user's login
+	Node string   // node name for the audit log; may be empty
+	Tags []string // full tags of a tagged node, e.g. "tag:fly"
 }
 
 func (c Caller) String() string { return c.Kind + ":" + c.Name }
+
+// HasAnyTag reports whether the caller carries at least one of the given tags.
+func (c Caller) HasAnyTag(allowed []string) bool {
+	for _, t := range c.Tags {
+		for _, a := range allowed {
+			if t == a {
+				return true
+			}
+		}
+	}
+	return false
+}
 
 var ErrUnknown = errors.New("unknown caller")
 
@@ -37,5 +51,9 @@ func (d Dev) Caller(r *http.Request) (Caller, error) {
 	if !ok || name == "" || (kind != "tag" && kind != "user") {
 		return Caller{}, ErrUnknown
 	}
-	return Caller{Kind: kind, Name: name}, nil
+	c := Caller{Kind: kind, Name: name}
+	if kind == "tag" {
+		c.Tags = []string{"tag:" + name}
+	}
+	return c, nil
 }

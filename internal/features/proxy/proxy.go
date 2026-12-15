@@ -44,11 +44,12 @@ type Proxy struct {
 	id      identity.Identity
 	audit   ports.AuditWriter
 	authz   ports.Authorizer
+	allowed []string // tags allowed to call the proxy; empty denies everyone
 	devices map[string]*device
 }
 
 func New(cfg *config.Config, id identity.Identity, al ports.AuditWriter, authz ports.Authorizer) (*Proxy, error) {
-	p := &Proxy{id: id, audit: al, authz: authz, devices: map[string]*device{}}
+	p := &Proxy{id: id, audit: al, authz: authz, allowed: cfg.AllowedTags, devices: map[string]*device{}}
 	for name, dc := range cfg.Devices {
 		sec, err := os.ReadFile(filepath.Join(cfg.SecretsDir, dc.Credential.SecretRef))
 		if err != nil {
@@ -205,11 +206,14 @@ func (p *Proxy) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	}
 
 	caller, err := p.id.Caller(r)
-	if err != nil || caller.Kind != "tag" {
+	if err != nil || caller.Kind != "tag" || !caller.HasAnyTag(p.allowed) {
 		deny(http.StatusForbidden, "caller not an allowed app")
 		return
 	}
-	e.CallerNode, e.CallerTags = caller.Name, caller.String()
+	e.CallerNode, e.CallerTags = caller.Node, caller.String()
+	if e.CallerNode == "" {
+		e.CallerNode = caller.Name
+	}
 
 	devID, rest, ok := splitDevicePath(r)
 	if !ok {

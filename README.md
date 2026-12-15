@@ -34,6 +34,8 @@ Prerequisite: Go (`winget install GoLang.Go`).
 - Proxy: `curl.exe -H 'X-Dev-Caller: tag:fly' http://127.0.0.1:8443/d/hue-fake/clip/v2/resource/light` returns `{"hallo":"wereld"}`.
 - Dev mode trusts the `X-Dev-Caller` header instead of Tailscale `WhoIs`. Localhost only, never expose it.
 - `go test ./...` covers the path sanitiser, policy matching, credential injection and pin mismatch.
+- `./dev.ps1 -Test` runs vet + tests on Linux in Docker; `./dev.ps1 -Arm64` cross-builds the Pi binary into `bin/linux-arm64/`; `./dev.ps1 -Docker` starts the `tag:fly` Tailscale sidecar (needs `dev/secrets/ts-authkey`). Docker is a dev tool only; the Pi runs a plain binary.
+- Config `identity: dev` trusts the header and is only accepted with loopback listeners; `identity: tailscale` uses WhoIs (`allowed_tags`, `owner_login`).
 - To see a pin mismatch, restart the fake hub with `bin/fakehub.exe -regen` while Portier is running; requests then return 502.
 
 ## Documentation
@@ -49,8 +51,10 @@ portier/
 │   ├── app/            # package main: wires features together (the only place that does)
 │   ├── features/       # proxy, policy, audit, ui; later: devices, events, pairing, catalog, drift
 │   └── shared/         # config, identity, ports (contracts between features), archtest
-├── dev/                # dev config, fake hub (dev/fakehub)
-├── deploy/pi/          # (planned) systemd unit, OS setup, nftables rules
+├── dev/                # dev config, fake hub (dev/fakehub), Docker dev kit (dev/docker)
+├── deploy/
+│   ├── tailscale/      # policy.hujson (tailnet ACL with tests)
+│   └── pi/             # (planned) systemd unit, OS setup, nftables rules
 ├── docs/
 │   ├── design.md
 │   └── client-app.md

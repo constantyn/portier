@@ -12,6 +12,7 @@ import (
 	"github.com/constantyn/portier/internal/features/ui"
 	"github.com/constantyn/portier/internal/shared/config"
 	"github.com/constantyn/portier/internal/shared/identity"
+	"tailscale.com/client/local"
 )
 
 func main() {
@@ -28,12 +29,23 @@ func main() {
 	}
 	defer al.Close()
 
-	// Proxy callers must send X-Dev-Caller: tag:<app>; the UI defaults to user:me so a plain browser works.
-	px, err := proxy.New(cfg, identity.Dev{}, al, policy.Authorizer{})
+	var proxyID, uiID identity.Identity
+	switch cfg.Identity {
+	case "tailscale":
+		// Both listeners ask the local tailscaled who is calling (design §4.4).
+		ts := identity.Tailscale{Client: &local.Client{}}
+		proxyID, uiID = ts, ts
+		// TODO(L1): serve TLS with the ts.net certificate on the tailnet IP.
+		log.Println("identity: tailscale (WhoIs); listeners are plain HTTP until TLS lands")
+	default: // "dev"; config.Load only accepts it on loopback listeners
+		// Proxy callers send X-Dev-Caller: tag:<app>; the UI defaults to user:me so a plain browser works.
+		proxyID, uiID = identity.Dev{}, identity.Dev{Default: "user:me"}
+		log.Println("*** DEV MODE: caller identity is NOT authenticated. Localhost only. ***")
+	}
+	px, err := proxy.New(cfg, proxyID, al, policy.Authorizer{})
 	if err != nil {
 		log.Fatal(err)
 	}
-	log.Println("*** DEV MODE: caller identity is NOT authenticated. Localhost only. ***")
 
 	errc := make(chan error, 2)
 	go func() {
@@ -42,7 +54,7 @@ func main() {
 	}()
 	go func() {
 		log.Printf("UI listening on http://%s", cfg.UIListen)
-		errc <- http.ListenAndServe(cfg.UIListen, ui.Handler(identity.Dev{Default: "user:me"}, al, px))
+		errc <- http.ListenAndServe(cfg.UIListen, ui.Handler(uiID, cfg.OwnerLogin, al, px))
 	}()
 	log.Fatal(<-errc)
 }

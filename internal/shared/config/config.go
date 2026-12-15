@@ -3,6 +3,7 @@ package config
 
 import (
 	"fmt"
+	"net"
 	"os"
 	"strings"
 
@@ -10,7 +11,9 @@ import (
 )
 
 type Config struct {
-	DevMode     bool               `yaml:"dev_mode"`
+	Identity    string             `yaml:"identity"`     // "dev" (trusted header, loopback only) or "tailscale"
+	AllowedTags []string           `yaml:"allowed_tags"` // tags allowed to use the proxy, default [tag:fly]
+	OwnerLogin  string             `yaml:"owner_login"`  // the one user allowed into the UI (tailscale mode)
 	ProxyListen string             `yaml:"proxy_listen"`
 	UIListen    string             `yaml:"ui_listen"`
 	AuditDB     string             `yaml:"audit_db"`
@@ -59,8 +62,8 @@ func Load(path string) (*Config, error) {
 	if err := yaml.Unmarshal(b, &c); err != nil {
 		return nil, fmt.Errorf("parse %s: %w", path, err)
 	}
-	if !c.DevMode {
-		return nil, fmt.Errorf("%s: only dev_mode: true is supported by this build (no Tailscale identity yet)", path)
+	if err := c.validateIdentity(); err != nil {
+		return nil, fmt.Errorf("%s: %w", path, err)
 	}
 	for id, d := range c.Devices {
 		if d.TLS.PinFile != "" && d.TLS.PinSHA256 == "" {
@@ -78,4 +81,47 @@ func Load(path string) (*Config, error) {
 		}
 	}
 	return &c, nil
+}
+
+// validateIdentity checks the identity mode and fills defaults. The dev mode
+// trusts a header, so it is only allowed when nothing is reachable from outside
+// this machine.
+func (c *Config) validateIdentity() error {
+	switch c.Identity {
+	case "dev":
+		for _, addr := range []string{c.ProxyListen, c.UIListen} {
+			if !isLoopback(addr) {
+				return fmt.Errorf("identity: dev requires loopback listen addresses, got %q", addr)
+			}
+		}
+	case "tailscale":
+		if c.OwnerLogin == "" {
+			return fmt.Errorf("identity: tailscale requires owner_login")
+		}
+	case "":
+		return fmt.Errorf("identity is required (dev or tailscale)")
+	default:
+		return fmt.Errorf("unknown identity %q (want dev or tailscale)", c.Identity)
+	}
+	if len(c.AllowedTags) == 0 {
+		c.AllowedTags = []string{"tag:fly"}
+	}
+	for _, t := range c.AllowedTags {
+		if !strings.HasPrefix(t, "tag:") || len(t) == len("tag:") {
+			return fmt.Errorf("allowed_tags: %q is not a tag (want tag:<name>)", t)
+		}
+	}
+	return nil
+}
+
+func isLoopback(addr string) bool {
+	host, _, err := net.SplitHostPort(addr)
+	if err != nil {
+		return false
+	}
+	if host == "localhost" {
+		return true
+	}
+	ip := net.ParseIP(host)
+	return ip != nil && ip.IsLoopback()
 }

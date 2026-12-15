@@ -34,7 +34,9 @@ type devRow struct {
 	OK         bool
 }
 
-func Handler(id identity.Identity, al ports.AuditReader, px ports.HealthSource) http.Handler {
+// Handler serves the UI. owner, if set, is the only user login allowed in
+// (tailscale mode); empty accepts any authenticated user (dev mode).
+func Handler(id identity.Identity, owner string, al ports.AuditReader, px ports.HealthSource) http.Handler {
 	mux := http.NewServeMux()
 	mux.HandleFunc("/style.css", func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "text/css")
@@ -46,7 +48,7 @@ func Handler(id identity.Identity, al ports.AuditReader, px ports.HealthSource) 
 			return
 		}
 		u, err := id.Caller(r)
-		if err != nil || u.Kind != "user" {
+		if err != nil || u.Kind != "user" || (owner != "" && u.Name != owner) {
 			http.Error(w, "forbidden", http.StatusForbidden)
 			return
 		}

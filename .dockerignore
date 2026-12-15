@@ -1,0 +1,10 @@
+.git
+.idea
+bin
+dev/secrets
+dev/fakehub
+dev/audit.db*
+*.db
+*.db-shm
+*.db-wal
+CLAUDE.local.md
