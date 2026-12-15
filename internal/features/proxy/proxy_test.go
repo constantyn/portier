@@ -11,9 +11,10 @@ import (
 	"strconv"
 	"testing"
 
-	"github.com/constantyn/portier/internal/audit"
-	"github.com/constantyn/portier/internal/config"
-	"github.com/constantyn/portier/internal/identity"
+	"github.com/constantyn/portier/internal/features/audit"
+	"github.com/constantyn/portier/internal/features/policy"
+	"github.com/constantyn/portier/internal/shared/config"
+	"github.com/constantyn/portier/internal/shared/identity"
 )
 
 func newTestProxy(t *testing.T, pin string, hub http.Handler) (*Proxy, *httptest.Server) {
@@ -40,7 +41,7 @@ func newTestProxy(t *testing.T, pin string, hub http.Handler) (*Proxy, *httptest
 		Rules:      []config.Rule{{Methods: []string{"GET", "PUT"}, Paths: []string{"/clip/v2/resource/light/*"}}},
 		Limits:     config.Limits{MaxBodyBytes: 1024},
 	}}}
-	p, err := New(cfg, identity.Dev{}, al)
+	p, err := New(cfg, identity.Dev{}, al, policy.Authorizer{})
 	if err != nil {
 		t.Fatal(err)
 	}

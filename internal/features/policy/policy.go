@@ -4,7 +4,7 @@ package policy
 import (
 	"strings"
 
-	"github.com/constantyn/portier/internal/config"
+	"github.com/constantyn/portier/internal/shared/config"
 )
 
 // Allowed reports whether any rule permits method on the (already sanitised) path.
@@ -47,4 +47,11 @@ func match(pattern, path string) bool {
 		}
 	}
 	return true
+}
+
+// Authorizer implements ports.Authorizer with the default-deny allowlist.
+type Authorizer struct{}
+
+func (Authorizer) Allowed(rules []config.Rule, method, path string) bool {
+	return Allowed(rules, method, path)
 }

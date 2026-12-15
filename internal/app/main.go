@@ -6,11 +6,12 @@ import (
 	"log"
 	"net/http"
 
-	"github.com/constantyn/portier/internal/audit"
-	"github.com/constantyn/portier/internal/config"
-	"github.com/constantyn/portier/internal/identity"
-	"github.com/constantyn/portier/internal/proxy"
-	"github.com/constantyn/portier/internal/ui"
+	"github.com/constantyn/portier/internal/features/audit"
+	"github.com/constantyn/portier/internal/features/policy"
+	"github.com/constantyn/portier/internal/features/proxy"
+	"github.com/constantyn/portier/internal/features/ui"
+	"github.com/constantyn/portier/internal/shared/config"
+	"github.com/constantyn/portier/internal/shared/identity"
 )
 
 func main() {
@@ -28,7 +29,7 @@ func main() {
 	defer al.Close()
 
 	// Proxy callers must send X-Dev-Caller: tag:<app>; the UI defaults to user:me so a plain browser works.
-	px, err := proxy.New(cfg, identity.Dev{}, al)
+	px, err := proxy.New(cfg, identity.Dev{}, al, policy.Authorizer{})
 	if err != nil {
 		log.Fatal(err)
 	}

@@ -3,7 +3,7 @@ package policy
 import (
 	"testing"
 
-	"github.com/constantyn/portier/internal/config"
+	"github.com/constantyn/portier/internal/shared/config"
 )
 
 func TestAllowed(t *testing.T) {

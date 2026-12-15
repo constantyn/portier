@@ -24,7 +24,7 @@ Design phase. The build plan (milestones M0–M10) is in the design document.
 
 ## Run locally (dev)
 
-Prerequisite: Go (`winget install GoLang.Go`, or via UniGetUI).
+Prerequisite: Go (`winget install GoLang.Go`).
 
 ```powershell
 ./dev.ps1        # builds and starts the fake hub (:9443) and Portier (proxy :8443, UI :8444); Ctrl+C stops both
@@ -41,20 +41,23 @@ Prerequisite: Go (`winget install GoLang.Go`, or via UniGetUI).
 - [Design](docs/design.md) — architecture, security model, configuration, UI, operations, milestones and decision log.
 - [Client apps](docs/client-app.md) — how to build and register an app that uses Portier (Tailscale setup, Fly config, API, events, UI link).
 
-## Repository layout (planned)
+## Repository layout
 
 ```
 portier/
-├── cmd/portier/        # main binary
-├── internal/           # identity, clients, policy, proxy, devices, events, pairing, catalog, drift, audit, ui
-├── deploy/pi/          # systemd unit, OS setup, nftables rules
+├── internal/
+│   ├── app/            # package main: wires features together (the only place that does)
+│   ├── features/       # proxy, policy, audit, ui; later: devices, events, pairing, catalog, drift
+│   └── shared/         # config, identity, ports (contracts between features), archtest
+├── dev/                # dev config, fake hub (dev/fakehub)
+├── deploy/pi/          # (planned) systemd unit, OS setup, nftables rules
 ├── docs/
 │   ├── design.md
-│   └── client-apps.md
+│   └── client-app.md
 └── README.md
 ```
 
-Client apps live in their own repositories.
+Dependency rule (enforced by `internal/shared/archtest`): features import only `shared`, never each other; `shared` never imports `features` or `app`. Features talk through the small interfaces in `shared/ports`.
 
 ## Requirements (planned)
 

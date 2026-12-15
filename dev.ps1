@@ -7,8 +7,8 @@ New-Item -ItemType Directory -Force bin, dev/secrets, dev/fakehub | Out-Null
 if (-not (Test-Path dev/secrets/hue-fake)) {
     [guid]::NewGuid().ToString('N') | Set-Content -NoNewline dev/secrets/hue-fake
 }
-go build -o bin/fakehub.exe ./cmd/fakehub
-go build -o bin/portier.exe ./cmd/portier
+go build -o bin/fakehub.exe ./dev/fakehub
+go build -o bin/portier.exe ./internal/app
 
 $hub = Start-Process bin/fakehub.exe -NoNewWindow -PassThru
 try {

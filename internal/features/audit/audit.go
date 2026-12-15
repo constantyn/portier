@@ -4,30 +4,17 @@ package audit
 
 import (
 	"database/sql"
+	"github.com/constantyn/portier/internal/shared/ports"
 	"sync"
 	"time"
 
 	_ "modernc.org/sqlite"
 )
 
-type Entry struct {
-	TS         time.Time
-	CallerNode string
-	CallerTags string
-	Device     string
-	Method     string
-	Path       string
-	Decision   string // allow | deny
-	Reason     string
-	Status     int
-	BytesOut   int64
-	DurationMS int64
-}
-
 type Log struct {
 	db   *sql.DB
 	mu   sync.Mutex
-	buf  []Entry
+	buf  []ports.AuditEntry
 	stop chan struct{}
 	done chan struct{}
 }
@@ -56,7 +43,7 @@ func Open(path string) (*Log, error) {
 	return l, nil
 }
 
-func (l *Log) Add(e Entry) {
+func (l *Log) Add(e ports.AuditEntry) {
 	l.mu.Lock()
 	l.buf = append(l.buf, e)
 	l.mu.Unlock()
@@ -98,16 +85,16 @@ func (l *Log) Flush() {
 }
 
 // Recent returns the newest n flushed entries.
-func (l *Log) Recent(n int) ([]Entry, error) {
+func (l *Log) Recent(n int) ([]ports.AuditEntry, error) {
 	rows, err := l.db.Query(`SELECT ts,caller_node,caller_tags,device,method,path,decision,reason,status,bytes_out,duration_ms
 		FROM requests ORDER BY rowid DESC LIMIT ?`, n)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
-	var out []Entry
+	var out []ports.AuditEntry
 	for rows.Next() {
-		var e Entry
+		var e ports.AuditEntry
 		var ts int64
 		if err := rows.Scan(&ts, &e.CallerNode, &e.CallerTags, &e.Device, &e.Method, &e.Path,
 			&e.Decision, &e.Reason, &e.Status, &e.BytesOut, &e.DurationMS); err != nil {

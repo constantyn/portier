@@ -6,9 +6,8 @@ import (
 	"net/http"
 	"sort"
 
-	"github.com/constantyn/portier/internal/audit"
-	"github.com/constantyn/portier/internal/identity"
-	"github.com/constantyn/portier/internal/proxy"
+	"github.com/constantyn/portier/internal/shared/identity"
+	"github.com/constantyn/portier/internal/shared/ports"
 )
 
 const css = `body{font:16px system-ui;max-width:60rem;margin:2rem auto;padding:0 1rem}
@@ -35,7 +34,7 @@ type devRow struct {
 	OK         bool
 }
 
-func Handler(id identity.Identity, al *audit.Log, px *proxy.Proxy) http.Handler {
+func Handler(id identity.Identity, al ports.AuditReader, px ports.HealthSource) http.Handler {
 	mux := http.NewServeMux()
 	mux.HandleFunc("/style.css", func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "text/css")

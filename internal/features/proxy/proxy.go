@@ -23,20 +23,12 @@ import (
 	"time"
 	"unicode/utf8"
 
-	"github.com/constantyn/portier/internal/audit"
-	"github.com/constantyn/portier/internal/config"
-	"github.com/constantyn/portier/internal/identity"
-	"github.com/constantyn/portier/internal/policy"
+	"github.com/constantyn/portier/internal/shared/config"
+	"github.com/constantyn/portier/internal/shared/identity"
+	"github.com/constantyn/portier/internal/shared/ports"
 )
 
 var errPinMismatch = errors.New("certificate pin mismatch")
-
-// Health is the last known state of a device.
-type Health struct {
-	OK     bool
-	Detail string
-	At     time.Time
-}
 
 type device struct {
 	id     string
@@ -44,25 +36,26 @@ type device struct {
 	secret string
 	proxy  *httputil.ReverseProxy
 	mu     sync.Mutex
-	health Health
+	health ports.DeviceHealth
 }
 
 // Proxy serves /healthz and /d/<device>/<path>.
 type Proxy struct {
 	id      identity.Identity
-	audit   *audit.Log
+	audit   ports.AuditWriter
+	authz   ports.Authorizer
 	devices map[string]*device
 }
 
-func New(cfg *config.Config, id identity.Identity, al *audit.Log) (*Proxy, error) {
-	p := &Proxy{id: id, audit: al, devices: map[string]*device{}}
+func New(cfg *config.Config, id identity.Identity, al ports.AuditWriter, authz ports.Authorizer) (*Proxy, error) {
+	p := &Proxy{id: id, audit: al, authz: authz, devices: map[string]*device{}}
 	for name, dc := range cfg.Devices {
 		sec, err := os.ReadFile(filepath.Join(cfg.SecretsDir, dc.Credential.SecretRef))
 		if err != nil {
 			return nil, fmt.Errorf("device %s: secret: %w", name, err)
 		}
 		d := &device{id: name, cfg: dc, secret: strings.TrimSpace(string(sec)),
-			health: Health{Detail: "not checked yet"}}
+			health: ports.DeviceHealth{Detail: "not checked yet"}}
 		d.proxy = p.newReverseProxy(d)
 		p.devices[name] = d
 	}
@@ -70,8 +63,8 @@ func New(cfg *config.Config, id identity.Identity, al *audit.Log) (*Proxy, error
 }
 
 // Health returns a snapshot for the UI.
-func (p *Proxy) Health() map[string]Health {
-	out := map[string]Health{}
+func (p *Proxy) Health() map[string]ports.DeviceHealth {
+	out := map[string]ports.DeviceHealth{}
 	for id, d := range p.devices {
 		d.mu.Lock()
 		out[id] = d.health
@@ -82,7 +75,7 @@ func (p *Proxy) Health() map[string]Health {
 
 func (d *device) setHealth(ok bool, detail string) {
 	d.mu.Lock()
-	d.health = Health{OK: ok, Detail: detail, At: time.Now()}
+	d.health = ports.DeviceHealth{OK: ok, Detail: detail, At: time.Now()}
 	d.mu.Unlock()
 }
 
@@ -189,7 +182,7 @@ func (p *Proxy) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	box := &reasonBox{}
 	r = r.WithContext(context.WithValue(r.Context(), ctxKey{}, box))
 	rec := &recorder{ResponseWriter: w}
-	e := audit.Entry{TS: start, Method: r.Method, Path: r.URL.EscapedPath()}
+	e := ports.AuditEntry{TS: start, Method: r.Method, Path: r.URL.EscapedPath()}
 
 	finish := func(decision, reason string) {
 		if box.s != "" {
@@ -222,7 +215,7 @@ func (p *Proxy) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		deny(http.StatusNotFound, "unknown or disabled device")
 		return
 	}
-	if !policy.Allowed(d.cfg.Rules, r.Method, rest) {
+	if !p.authz.Allowed(d.cfg.Rules, r.Method, rest) {
 		deny(http.StatusForbidden, "no matching rule")
 		return
 	}
