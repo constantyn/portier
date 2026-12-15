@@ -54,7 +54,7 @@ func main() {
 	}()
 	go func() {
 		log.Printf("UI listening on http://%s", cfg.UIListen)
-		errc <- http.ListenAndServe(cfg.UIListen, ui.Handler(uiID, cfg.OwnerLogin, al, px))
+		errc <- http.ListenAndServe(cfg.UIListen, ui.Handler(ui.Options{Identity: uiID, Owner: cfg.OwnerLogin, Dev: cfg.Identity == "dev"}, al, px))
 	}()
 	log.Fatal(<-errc)
 }

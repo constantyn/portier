@@ -1,0 +1,10 @@
+{{define "content"}}<h1>Hallo wereld</h1>
+<h2>Devices</h2>
+<table><tr><th>Device</th><th>Status</th><th>Detail</th></tr>
+{{range .Devices}}<tr><td>{{.ID}}</td><td class="{{if .OK}}ok{{else}}bad{{end}}">{{if .OK}}healthy{{else}}unhealthy / unchecked{{end}}</td><td>{{.Detail}}</td></tr>
+{{else}}<tr><td colspan=3>none</td></tr>{{end}}</table>
+<h2>Recent requests</h2>
+<table><tr><th>Time</th><th>Caller</th><th>Device</th><th>Request</th><th>Decision</th><th>Status</th><th>Reason</th></tr>
+{{range .Audit}}<tr><td>{{.TS.Format "15:04:05"}}</td><td>{{.CallerTags}}</td><td>{{.Device}}</td><td>{{.Method}} {{.Path}}</td><td>{{.Decision}}</td><td>{{.Status}}</td><td>{{.Reason}}</td></tr>
+{{else}}<tr><td colspan=7>no requests yet</td></tr>{{end}}</table>
+{{end}}

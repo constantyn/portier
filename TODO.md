@@ -40,6 +40,7 @@ fake DIRIGERA, Docker as a dev tool only). Hardware and cloud steps are in "Go l
 - [ ] Done when: lights controllable from the Docker `fly-sim` through the allowlist
 
 ## L3: Web UI (M5)
+- [x] (code) Templates and CSS live in embedded files (`internal/features/ui/templates`, `static`); layout + one file per page
 - [ ] (code) Devices (enable/disable, edit rules from templates), discover (mDNS), Hue pairing wizard, audit pages
 - [ ] (code) Config editing with atomic write + reload; `config_changes` audit entries
 - [ ] (code) Hardening per design §6.2 (framing blocked, cross-origin POST rejected, CSRF)

@@ -1,0 +1,6 @@
+<!doctype html>
+<html lang="nl"><head><meta charset="utf-8"><title>{{block "title" .}}Portier{{end}}</title>
+<link rel="stylesheet" href="/static/style.css"></head><body>
+{{if .Dev}}<p class="dev">DEV MODE: identity is not authenticated. Signed in as <b>{{.User}}</b>.</p>
+{{end}}{{block "content" .}}{{end}}
+</body></html>
