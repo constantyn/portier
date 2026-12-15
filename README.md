@@ -22,10 +22,24 @@ you (browser) ──Tailscale :443─────┘ web UI
 
 Design phase. The build plan (milestones M0–M10) is in the design document.
 
+## Run locally (dev)
+
+Prerequisite: Go (`winget install GoLang.Go`, or via UniGetUI).
+
+```powershell
+./dev.ps1        # builds and starts the fake hub (:9443) and Portier (proxy :8443, UI :8444); Ctrl+C stops both
+```
+
+- UI: <http://127.0.0.1:8444/> ("Hallo wereld", device health, recent requests).
+- Proxy: `curl.exe -H 'X-Dev-Caller: tag:fly' http://127.0.0.1:8443/d/hue-fake/clip/v2/resource/light` returns `{"hallo":"wereld"}`.
+- Dev mode trusts the `X-Dev-Caller` header instead of Tailscale `WhoIs`. Localhost only, never expose it.
+- `go test ./...` covers the path sanitiser, policy matching, credential injection and pin mismatch.
+- To see a pin mismatch, restart the fake hub with `bin/fakehub.exe -regen` while Portier is running; requests then return 502.
+
 ## Documentation
 
 - [Design](docs/design.md) — architecture, security model, configuration, UI, operations, milestones and decision log.
-- [Client apps](docs/client-apps.md) — how to build and register an app that uses Portier (Tailscale setup, Fly config, API, events, UI link).
+- [Client apps](docs/client-app.md) — how to build and register an app that uses Portier (Tailscale setup, Fly config, API, events, UI link).
 
 ## Repository layout (planned)
 

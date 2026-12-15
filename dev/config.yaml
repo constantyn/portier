@@ -1,0 +1,28 @@
+# Dev configuration. dev_mode means caller identity is a trusted header: localhost only.
+dev_mode: true
+proxy_listen: 127.0.0.1:8443
+ui_listen: 127.0.0.1:8444
+audit_db: dev/audit.db
+secrets_dir: dev/secrets
+
+devices:
+  hue-fake:
+    kind: hue
+    enabled: true
+    address: 127.0.0.1
+    port: 9443
+    tls:
+      pin_file: dev/fakehub/pin.txt   # real deployments store pin_sha256, captured at pairing
+    credential:
+      header: hue-application-key
+      secret_ref: hue-fake
+    rules:
+      - methods: [GET]
+        paths:
+          - /clip/v2/resource/light
+          - /clip/v2/resource/light/*
+      - methods: [PUT]
+        paths:
+          - /clip/v2/resource/light/*
+    limits:
+      max_body_bytes: 65536
